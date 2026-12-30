@@ -5,6 +5,7 @@ All notable changes to Claude HUD will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- El fork incluye `/hud-update` para verificar el commit instalado, reparar la caché, activar `display.iconLayout` y probar el HUD. El lanzador ahora prioriza el checkout del marketplace local (`directory`) y después la instalación activa antes de buscar en la caché (#6).
 - `gitStatus.showPullRequest`: after the branch, the git block shows its GitHub pull request as a clickable `#123` with Nerd Font icons, colored by state, and its checks (passed, failed or running). The collector asks the `gh` CLI in a detached worker and caches the answer for a minute, so a render never waits for GitHub. On `main`, `master` and `develop` only an open PR shows. On by default (#1).
 - `gitStatus.style`: `"shell"` draws git as a shell prompt does, with Nerd Font icons: the branch (red once its upstream is gone, the short SHA when detached), `↑↓` in cyan, staged, modified, untracked and conflicted counts or a check mark when clean, then the PR. `"classic"` keeps `git:(main*)`. `"shell"` by default (#1).
 - `display.projectLayout` and `gitStatus.layout`: `"line"` moves the project directory and the git block to their own lines at the end of the HUD; `"inline"` keeps the old first line. `"line"` by default (#1).

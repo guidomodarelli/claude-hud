@@ -20,10 +20,10 @@ node verify/run.mjs corpus escape arch   # some of the owner's checks that gate 
 Logic is everything in `src/`. It runs caged and holds no capabilities. The owner's files below hold them, and logic can't change them. `ARCHITECTURE.md` draws the line and one render, and is itself a test. Your side of the line is the `AGENT` list at the top of `maintainer/act.mjs`.
 
 - `hud.mjs`: Node gate, stdin, `runCage` (the one way logic runs, for renders, subcommands and every check), the terminal filter, the heartbeat, subcommand dispatch. It runs Node: the cage, or, under Bun, the whole run.
-- `collector.mjs`: the only code that runs a program other than Node (`git`, `jj`, `gh`, `vm_stat`, `taskkill`, the extra command), and the only code that works out a path. It writes the HUD's own files (`config.json` for `set`, the heartbeat, `stripped/`). Logic picks probes by name and reads files only from the `paths` it is given (`logicPaths`), which are exactly its read grants.
+- `collector.mjs`: during rendering, the only code that runs a program other than Node (`git`, `jj`, `gh`, `vm_stat`, `taskkill`, the extra command), and the only code that works out a path. It writes the HUD's own files (`config.json` for `set`, the heartbeat, `stripped/`). Logic picks probes by name and reads files only from the `paths` it is given (`logicPaths`), which are exactly its read grants.
 - `fence.mjs`: the import allow list, deleted globals, and the loader for `stripped/`.
 - `install.mjs`: `hud install`, which writes `statusLine` in the user's `settings.json` and copies the launcher.
-- `scripts/statusline.mjs`: the launcher `hud install` copies; it runs the newest installed version through `dist/index.js` or `src/index.ts`.
+- `scripts/statusline.mjs`: the launcher `hud install` copies; it prefers the local marketplace checkout, then the user installation and finally the newest cached version through `dist/index.js` or `src/index.ts`.
 - `skills/hud/SKILL.md`: the `/hud` skill. Its list of subcommands Claude may run without asking is a capability too.
 
 Logic may write only `data/`. It must never be able to write anything it later runs: its code is stripped of types once, by Node's own `stripTypeScriptTypes`, into `stripped/` beside `data/`, which the collector writes and logic only reads. There is no compile cache logic can write. `verify/lib/escape-probe.mjs` is the list of things logic must not do. It is owner-owned: when you find a new way out, describe it in an issue.
@@ -52,6 +52,6 @@ Claude Code runs the command after each message, `/compact`, a mode change, a ra
 
 ## Setup
 
-`hud install` copies `scripts/statusline.mjs` to `<config dir>/plugins/claude-hud/` and points `statusLine.command` at it, with the absolute path of the Node running it. The launcher runs the newest installed version, so plugin updates never need setup again. Plugins can't set `statusLine` themselves, so this step writes the user's `settings.json`.
+`hud install` copies `scripts/statusline.mjs` to `<config dir>/plugins/claude-hud/` and points `statusLine.command` at it, with the absolute path of the Node running it. The launcher resolves the active install on each render. The explicit /hud-update command runs scripts/update-hud.mjs outside rendering and invokes Claude Code and Git to verify the install. Plugins can't set `statusLine` themselves, so this step writes the user's `settings.json`.
 
 Runtime: Node.js 22.18+. Bun can launch the HUD, which hands the run to Node.
