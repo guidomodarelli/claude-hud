@@ -30,11 +30,13 @@ type Ledger = {
   // Local calendar day, YYYYMMDD: the counter resets at the user's midnight.
   date: string;
   sessions: Record<string, LedgerSession>;
+  monthUsd: number;
   // When weekly accumulation began, plus spend from sessions already dropped.
   week: { start: number; carry: number };
 };
 
 export type CostTotals = {
+  monthUsd: number;
   todayUsd: number;
   // Null on the quota period until the 7-day usage window's reset time is known.
   weekUsd: number | null;
@@ -88,6 +90,7 @@ function readLedger(ledgerPath: string): Ledger | null {
     const week = isObject(value.week) ? value.week : {};
     return {
       date: value.date,
+      monthUsd: isAmount(value.monthUsd) ? value.monthUsd : 0,
       sessions,
       week: { start: isAmount(week.start) ? week.start : 0, carry: isAmount(week.carry) ? week.carry : 0 },
     };
@@ -181,7 +184,7 @@ function updateLedger(
   const now = deps.now();
   const today = localDateKey(now);
   const stored = readLedger(ledgerPath);
-  const ledger: Ledger = stored ?? { date: today, sessions: {}, week: { start: now, carry: 0 } };
+  const ledger: Ledger = stored ?? { monthUsd: 0, date: today, sessions: {}, week: { start: now, carry: 0 } };
   let changed = stored === null;
 
   // Sessions unseen for a day leave the ledger, but their spend stays inside the week.
@@ -195,6 +198,7 @@ function updateLedger(
 
   // At midnight, active sessions carry over so that only today's part of their spend counts.
   if (ledger.date !== today) {
+    if (ledger.date.slice(0, 6) !== today.slice(0, 6)) ledger.monthUsd = 0;
     ledger.date = today;
     for (const session of Object.values(ledger.sessions)) session.baseline = session.total;
     changed = true;
@@ -221,6 +225,8 @@ function updateLedger(
       changed = true;
     } else {
       if (nativeCost > session.total) {
+        // Count each increase once, even after the session is pruned.
+        ledger.monthUsd += nativeCost - session.total;
         session.total = nativeCost;
         changed = true;
       }
@@ -229,7 +235,7 @@ function updateLedger(
   }
 
   const sessions = Object.values(ledger.sessions);
-  if (sessions.length === 0 && ledger.week.carry === 0) {
+  if (sessions.length === 0 && ledger.week.carry === 0 && ledger.monthUsd === 0) {
     return null;
   }
   if (changed || !isThrottled(ledgerPath, now)) {
@@ -239,6 +245,7 @@ function updateLedger(
   const sum = (pick: (s: LedgerSession) => number): number =>
     sessions.reduce((total, s) => total + Math.max(0, s.total - pick(s)), 0);
   return {
+    monthUsd: ledger.monthUsd,
     todayUsd: sum((s) => s.baseline),
     weekUsd: windowStart !== null ? ledger.week.carry + sum((s) => s.weekBaseline) : null,
   };

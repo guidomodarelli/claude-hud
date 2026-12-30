@@ -11,7 +11,7 @@ import {
   advisorPart, authPart, compactionsPart, costPart, customLinePart, durationOnEnvironmentLine, durationPart, extraPart, modelBadge,
   projectLines, projectParts, sessionNamePart, sessionTokensSummary, speedPart, versionPart, type Part,
 } from './parts.ts';
-import { usageAndSpendParts, usageParts } from './usage.ts';
+import { monthlyCostPart, usageAndSpendParts, usageParts } from './usage.ts';
 import { gitFilesLine } from './vcs.ts';
 import { t } from '../i18n/index.ts';
 
@@ -59,7 +59,7 @@ function elementLine(f: Frame, element: HudElement, align: LabelAlign = {}): str
     case 'promptCache': return promptCacheLine(f);
     case 'cacheHitRate': return cacheHitRateLine(f);
     case 'memory': return memoryLine(f, align);
-    case 'environment': return joinParts([environmentLine(f), durationOnEnvironmentLine(f) ? durationPart(f) : null]);
+    case 'environment': return joinParts([environmentLine(f), durationOnEnvironmentLine(f) ? durationPart(f) : null, monthlyCostPart(f)]);
     case 'sessionTime': return sessionTimeLine(f);
     case 'sessionTokens': return f.config?.display?.showSessionTokens ? sessionTokensSummary(f, t('label.tokens')) : null;
     case 'cost': return costPart(f);

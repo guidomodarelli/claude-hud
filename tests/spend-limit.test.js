@@ -10,7 +10,7 @@ const NOW = Date.UTC(2026, 10, 13, 12);
 const DAY_SECONDS = 86_400;
 const plain = (text) => text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '');
 
-function render({ spendLimit, display = {}, usageData = null }) {
+function render({ monthUsd, spendLimit, display = {}, usageData = null }) {
   const stdin = {
     model: { display_name: 'Opus' },
     context_window: { context_window_size: 200000, used_percentage: 10 },
@@ -18,7 +18,7 @@ function render({ spendLimit, display = {}, usageData = null }) {
   };
   const frame = {
     stdin, transcript: { tools: [], agents: [], todos: [] }, claudeMdCount: 0, rulesCount: 0, mcpCount: 0, hooksCount: 0,
-    costTotals: null, outputSpeed: null, gitStatus: null, usageData, memoryUsage: null, extraLabel: null, config: mergeConfig({ display }),
+    costTotals: monthUsd == null ? null : { monthUsd }, outputSpeed: null, gitStatus: null, usageData, memoryUsage: null, extraLabel: null, config: mergeConfig({ display }),
   };
   return renderLines(frame, 200, NOW).map(plain);
 }
@@ -55,4 +55,25 @@ test('showSpendLimit false hides the cap, and spendLimitUsd takes only a positiv
   for (const value of [0, -5, 'quinientos', null]) {
     assert.equal(mergeConfig({ display: { spendLimitUsd: value } }).display.spendLimitUsd, null, String(value));
   }
+});
+
+const icons = { iconLayout: true, spendLimitUsd: 200 };
+
+for (const fiveHour of [null, 0, 100]) {
+  test(`con suscripción muestra siempre la semana y separa el acumulado (5h = ${fiveHour})`, () => {
+    const usageData = { fiveHour, sevenDay: 2, fiveHourResetAt: null, sevenDayResetAt: null };
+    const [first, second] = render({ usageData, display: icons, monthUsd: 50, spendLimit: capAt(70) });
+    assert.equal(first.includes('⏳ 5h'), fiveHour !== null);
+    assert.match(first, /📅 7d .*2%/);
+    assert.doesNotMatch(first, /Mes|200/);
+    assert.equal(second, '💰 Mes $50.00');
+  });
+}
+
+test('el tope configurado es independiente del acumulado y se prioriza el porcentaje informado', () => {
+  const [first] = render({ display: icons, monthUsd: 50 });
+  assert.match(first, /💰 Mes .*25% \$50\/\$200/);
+  assert.match(render({ display: icons, monthUsd: 50, spendLimit: capAt(30) })[0], /30% \$60\/\$200/);
+  assert.doesNotMatch(render({ display: { iconLayout: true }, monthUsd: 50 })[0], /Mes/);
+  assert.match(render({ display: icons, monthUsd: 240 })[0], /120% \$240\/\$200/);
 });

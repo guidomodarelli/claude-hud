@@ -6,13 +6,26 @@ import type { Frame, Layout } from './frame.ts';
 import { critical, formatQuotaPercent, label, quotaBar } from './colors.ts';
 import { barLabel, type LabelAlign } from './labels.ts';
 import { formatResetTime, formatWindowTime, limitTimeFormat, wallClock } from './time.ts';
-import { getSpendLimitFromStdin } from '../stdin.ts';
+import { formatUsd } from '../cost.ts';
+import { getUsageFromStdin, getSpendLimitFromStdin } from '../stdin.ts';
 
 // A spend cap resets monthly; this sizes its window for the elapsed time formats.
 const SPEND_LIMIT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const SPEND_LIMIT_LABEL = 'spend';
 
 const wholeUsd = (amount: number): string => `$${Math.round(amount)}`;
+const budgetUsd = (amount: number): string => Number.isInteger(amount) ? wholeUsd(amount) : formatUsd(amount);
+
+/** Claude Code identifies subscription windows separately from the organization cap. */
+function hasSubscriptionWindows(f: Frame): boolean {
+  return f.usageData?.fiveHour != null || f.usageData?.sevenDay != null || getUsageFromStdin(f.stdin) !== null;
+}
+
+/** Local observed spend is informational for subscribers, independent of the cap. */
+export function monthlyCostPart(f: Frame): string | null {
+  if (!f.config.display.iconLayout || !hasSubscriptionWindows(f) || f.costTotals?.monthUsd == null) return null;
+  return label(`💰 Mes ${formatUsd(f.costTotals.monthUsd)}`, f.config.colors);
+}
 
 /**
  * `spend: ██████░░░░ 63% (20d)`: the organization's spend cap from stdin, as a bar like the usage windows.
@@ -20,16 +33,22 @@ const wholeUsd = (amount: number): string => `$${Math.round(amount)}`;
  */
 export function spendLimitPart(f: Frame): string | null {
   const display = f.config?.display;
-  const spend = display?.showSpendLimit === false ? null : getSpendLimitFromStdin(f.stdin);
+  if (display?.showSpendLimit === false || (display?.iconLayout && hasSubscriptionWindows(f))) return null;
+  const cap = display?.spendLimitUsd ?? null;
+  const local = f.costTotals?.monthUsd;
+  const reported = getSpendLimitFromStdin(f.stdin);
+  const spend = reported ?? (display?.iconLayout && cap && local != null
+    ? { percent: Math.round(local / cap * 100), resetAt: null } : null);
   if (!spend) return null;
   const colors = f.config?.colors;
   const timeFormat = display?.timeFormat ?? 'relative';
   const percent = formatQuotaPercent(spend.percent, colors, display?.usageValue ?? 'percent', null);
-  const cap = display?.spendLimitUsd ?? null;
-  const amounts = cap ? ` ${label(`${wholeUsd((cap * spend.percent) / 100)}/${wholeUsd(cap)}`, colors)}` : '';
+  const dollars = display?.iconLayout ? budgetUsd : wholeUsd;
+  const used = reported && cap ? (cap * reported.percent) / 100 : local;
+  const amounts = cap && used != null ? ` ${label(`${dollars(used)}/${dollars(cap)}`, colors)}` : '';
   const reset = formatWindowTime(spend.resetAt, SPEND_LIMIT_WINDOW_MS, timeFormat, wallClock(display), f.now);
   const bar = quotaBar(spend.percent, f.barWidth, colors, null);
-  return `${label(`${SPEND_LIMIT_LABEL}:`, colors)} ${bar} ${percent}${amounts}${reset ? ` ${label(`(${reset})`, colors)}` : ''}`;
+  return `${label(display?.iconLayout ? '💰 Mes' : `${SPEND_LIMIT_LABEL}:`, colors)} ${bar} ${percent}${amounts}${reset ? ` ${label(`(${reset})`, colors)}` : ''}`;
 }
 
 /** The usage windows, then the spend cap, as one list of parts. */
@@ -59,6 +78,12 @@ function formatWindow(f: Frame, layout: Layout, w: UsageWindow, align: LabelAlig
   const percent = formatQuotaPercent(w.percent, colors, display?.usageValue ?? 'percent', w.pace);
   const reset = formatWindowTime(w.resetAt, w.windowMs, timeFormat, wallClock(display), f.now);
 
+  if (display?.iconLayout && !w.durationLabel) {
+    const prefix = w.labelKey ? '📅 7d' : '⏳ 5h';
+    const bar = display.usageCompactBar ? quotaBar(w.percent ?? 0, f.barWidth, colors, w.pace) + ' ' : '';
+    const time = reset?.replace(/(\d+h) (\d+m)/, '$1$2');
+    return `${label(prefix, colors)} ${bar}${percent}${time ? label(` (${time})`, colors) : ''}`;
+  }
   if (display?.usageCompact) {
     const bar = display.usageCompactBar ? `${quotaBar(w.percent ?? 0, f.barWidth, colors, w.pace)} ` : '';
     return reset
@@ -127,7 +152,7 @@ export function usageParts(f: Frame, layout: Layout, align: LabelAlign = {}): st
     durationLabel: '7d',
   }, align));
 
-  if (isLimitReached(usage)) {
+  if (!display?.iconLayout && isLimitReached(usage)) {
     const notice = limitNotice(f);
     return withBalance([compact || display?.usageCompact ? notice : withLabel(notice), ...scoped]);
   }
@@ -153,6 +178,13 @@ export function usageParts(f: Frame, layout: Layout, align: LabelAlign = {}): st
     pace: paces.sevenDay,
     forceLabel: true,
   }, align);
+
+  if (display?.iconLayout && (usage.fiveHour !== null || usage.sevenDay !== null)) {
+    const windows = usage.fiveHour !== null ? [fiveHour()] : [];
+    windows.push(usage.sevenDay !== null ? sevenDay() : label('📅 7d —', colors));
+    if (isLimitReached(usage)) windows.push(critical('⚠', colors));
+    return withBalance([...windows, ...scoped]);
+  }
 
   if (display?.usageCompact) {
     const windows = [

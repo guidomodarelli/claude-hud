@@ -48,7 +48,7 @@ async function resolveVcsStatus(
     if (jjStatus) return jjStatus;
   }
   return config.gitStatus.enabled
-    ? getGitStatus(ask, { lineDiffs: config.gitStatus.showFileStats, repo })
+    ? getGitStatus(ask, { lineDiffs: config.gitStatus.showFileStats || config.display.iconLayout, repo })
     : null;
 }
 
@@ -98,7 +98,7 @@ export async function renderStdin(stdin: StdinData, config: HudConfig, { ask, fi
     stdin,
     transcript,
     ...(files && display.showConfigCounts ? countConfigs(paths) : NO_COUNTS),
-    costTotals: display.showDailyCost || display.showWeeklyCost
+    costTotals: display.showDailyCost || display.showWeeklyCost || display.iconLayout
       ? getCostTotals(stdin, { allowRoutedCost: display.showRoutedCost, sevenDayResetAt: usageData?.sevenDayResetAt ?? null,
         weeklyCostPeriod: display.weeklyCostPeriod }, { dataDir: () => dataDir, now: () => now })
       : null,

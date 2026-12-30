@@ -70,8 +70,14 @@ function shellVcsPart(f: Frame, status: GitStatus): string {
   const sync = (status.ahead > 0 ? cyan(`↑${status.ahead}`) : '') + (status.behind > 0 ? cyan(`↓${status.behind}`) : '');
   const parts = [shellBranch(status), sync, status.changes ? shellChanges(status.changes) : ''].filter(Boolean);
   const git = f.config.gitStatus ?? DEFAULT_CONFIG.gitStatus;
-  const worktreeName = git.showWorktree ? sanitizeDisplayText(f.stdin.workspace?.git_worktree ?? '').trim() : '';
-  if (worktreeName) parts.push(gitColor(`⎇ ${worktreeName}`, f.config?.colors));
+  const icons = f.config.display.iconLayout;
+  if (icons && status.lineDiff) {
+    const { added, deleted } = status.lineDiff;
+    const diff = [added && green(`+${added}`), deleted && red(`-${deleted}`)].filter(Boolean);
+    if (diff.length) parts.push(`[${diff.join(' ')}]`);
+  }
+  const worktreeName = icons || git.showWorktree ? sanitizeDisplayText(f.stdin.workspace?.git_worktree ?? f.stdin.worktree?.name ?? '').trim() : '';
+  if (worktreeName) parts.push(gitColor(`${icons ? '🌳' : '⎇'} ${worktreeName}`, f.config?.colors));
   const pullRequest = pullRequestPart(f);
   return pullRequest ? `${parts.join(' ')} ${shade('—', SEPARATOR_SHADE)} ${pullRequest}` : parts.join(' ');
 }
@@ -115,7 +121,7 @@ export function vcsPart(f: Frame, layout: Layout): string | null {
   }
   if (isJj && jj.showConflicts && status.conflict === true) inner.push(critical('!conflict', colors));
 
-  const worktreeName = !isJj && git.showWorktree ? sanitizeDisplayText(f.stdin.workspace?.git_worktree ?? '').trim() : '';
+  const worktreeName = !isJj && git.showWorktree ? sanitizeDisplayText(f.stdin.workspace?.git_worktree ?? f.stdin.worktree?.name ?? '').trim() : '';
   const worktree = worktreeName ? ` ${gitColor(`⎇ ${worktreeName}`, colors)}` : '';
   const pullRequest = isJj ? null : pullRequestPart(f);
   return `${gitColor(isJj ? 'jj:(' : 'git:(', colors)}${inner.join(' ')}${gitColor(')', colors)}${worktree}${pullRequest ? ` ${pullRequest}` : ''}`;
