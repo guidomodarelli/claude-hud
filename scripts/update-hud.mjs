@@ -1,13 +1,22 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { claudePaths } from '../collector.mjs';
+import { join, resolve } from 'node:path';
 
 const name = 'claude-hud';
 const plugin = `${name}@${name}`;
-const config = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
-const plugins = process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR || join(config, 'plugins');
-const read = path => existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+const { configDir: config, home } = claudePaths();
+const custom = process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR?.trim();
+const plugins = custom ? resolve(custom.replace(/^~(?=$|[\\/])/, () => home)) : join(config, 'plugins');
+function read(path) {
+  if (!existsSync(path)) return {};
+  const text = readFileSync(path, 'utf8').trim();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch (error) {
+    throw new Error(`Revisá el JSON de ${path} antes de actualizar.`, { cause: error });
+  }
+}
 const marketplace = () => read(join(plugins, 'known_marketplaces.json'))[name];
 const installed = () => read(join(plugins, 'installed_plugins.json')).plugins?.[plugin]?.find(entry => entry.scope === 'user');
 
@@ -73,7 +82,11 @@ function updateRemote(current) {
   if (previous && !matches()) {
     console.log('La caché sigue desactualizada. Reinstalando sin borrar los datos del HUD…');
     manage('uninstall');
-    manage('install');
+    try {
+      manage('install');
+    } catch (error) {
+      throw new Error(`El HUD quedó desinstalado. Se conservaron los datos. Ejecutá claude plugin install ${plugin} --scope user y /reload-plugins.`, { cause: error });
+    }
   }
   if (!matches()) throw new Error('El contenido instalado todavía difiere del catálogo.');
 
@@ -82,6 +95,11 @@ function updateRemote(current) {
 
 function update() {
   step(1, 'Verificando el origen de Claude HUD');
+  const command = read(join(config, 'settings.json')).statusLine?.command;
+  const standardLauncher = command?.includes(launcher) || command?.includes('claude-hud/statusline.cmd');
+  if (command && !standardLauncher && !command.endsWith('/claude-hud-statusline.sh"')) {
+    throw new Error('Se conservó la línea de estado personalizada. Usá /hud para cambiarla.');
+  }
   const current = marketplace();
   const local = directoryRoot(current);
   if (local) {
@@ -96,15 +114,14 @@ function update() {
   const hud = join(root, 'hud.mjs');
   const settings = read(join(config, 'settings.json'));
   if (settings.enabledPlugins?.[plugin] === false) manage('enable');
-  const command = settings.statusLine?.command;
-  if (command && !/claude-hud[\\/]statusline\.(mjs|cmd)["']*$/i.test(command) &&
-      !command.endsWith('/claude-hud-statusline.sh"')) {
-    throw new Error('Se conservó la línea de estado personalizada. Usá /hud para cambiarla.');
-  }
-  // Use the newly installed launcher even if this process started from the old cache.
+  // Preserve extra arguments without ever executing the command stored in settings.json.
   const source = join(root, 'scripts', 'statusline.mjs');
-  if (!command || !(command.includes(launcher) || command.includes('claude-hud/statusline.cmd')) || !existsSync(launcher) ||
-      !readFileSync(source).equals(readFileSync(launcher))) {
+  if (standardLauncher) {
+    if (!existsSync(launcher) || !readFileSync(source).equals(readFileSync(launcher))) {
+      mkdirSync(join(config, 'plugins', name), { recursive: true });
+      copyFileSync(source, launcher);
+    }
+  } else {
     run(process.execPath, [hud, 'install']);
   }
   const override = read(join(config, 'claude-hud.json')).display?.iconLayout;
@@ -116,7 +133,13 @@ function update() {
   step(4, 'Probando la línea de estado');
   const sample = JSON.stringify({ model: { display_name: 'Opus' }, rate_limits: { seven_day: { used_percentage: 25 } } });
   const output = run(process.execPath, [launcher], sample);
-  if (!output.includes('🤖') && !output.includes('📅')) throw new Error('No se pudo verificar el HUD con emojis. Revisá statusLine y la configuración de Claude Code.');
+  if (!output.includes('🤖') && !output.includes('📅')) {
+    if (!read(join(config, 'plugins', name, 'config.json')).display?.iconLayout && !override) {
+      throw new Error('No se pudo activar display.iconLayout. Revisá la configuración del HUD.');
+    }
+    console.log('HUD instalado. La prueba no mostró los iconos. Revisá CLAUDE_HUD_DISABLE y las opciones de visualización.');
+    return;
+  }
   console.log(`✓ HUD actualizado y verificado (${version}). Si la sesión sigue igual, ejecutá /reload-plugins.`);
 }
 
@@ -126,13 +149,30 @@ if (process.argv.length > 2) {
   process.exit(help ? 0 : 2);
 }
 
+// An interrupted update leaves its PID behind. Only reclaim a lock from a dead process.
+function acquireLock() {
+  const claim = () => writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 });
+  try {
+    claim();
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const owner = Number(readFileSync(lock, 'utf8'));
+    if (Number.isSafeInteger(owner) && owner > 0) {
+      try { process.kill(owner, 0); } catch (probeError) {
+        if (probeError.code === 'ESRCH') {
+          unlinkSync(lock);
+          return claim();
+        }
+      }
+    }
+    throw new Error(`Hay otra actualización en curso. Revisá ${lock}.`);
+  }
+}
+
 try {
   mkdirSync(plugins, { recursive: true });
-  try { mkdirSync(lock); } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    throw new Error(`Hay otra actualización en curso. Si se interrumpió, revisá ${lock}.`);
-  }
-  try { update(); } finally { rmdirSync(lock); }
+  acquireLock();
+  try { update(); } finally { unlinkSync(lock); }
 } catch (error) {
   console.error(`✗ ${error.message}`);
   process.exitCode = 1;

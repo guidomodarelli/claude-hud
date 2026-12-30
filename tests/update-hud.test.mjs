@@ -36,7 +36,8 @@ function fixture(context) {
 
 test('el checkout local tiene prioridad con caché vieja y sin caché', context => {
   const { run, render, write, cache, home, plugins } = fixture(context);
-  write(join(home, 'settings.json'), { statusLine: { command: "'node' '/plugins/claude-hud/statusline.mjs'" }, language: 'es' });
+  const command = `'node' '${join(plugins, 'claude-hud/statusline.mjs')}' --extra-cmd 'date'`;
+  write(join(home, 'settings.json'), '\uFEFF' + JSON.stringify({ statusLine: { command }, language: 'es' }));
   assert.equal(render(), '🤖 local\n');
   write(join(cache, 'dist/index.js'), "export function main() { console.log('viejo') }");
   assert.equal(render(), '🤖 local\n');
@@ -46,7 +47,7 @@ test('el checkout local tiene prioridad con caché vieja y sin caché', context 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(readFileSync(join(plugins, 'claude-hud/statusline.mjs'), 'utf8'), readFileSync(launcher, 'utf8'));
     assert.match(result.stdout, /verificado \(checkout local\)/);
-    assert.equal(JSON.parse(readFileSync(join(home, 'settings.json'))).language, 'es');
+    assert.equal(JSON.parse(readFileSync(join(home, 'settings.json'), 'utf8').trim()).statusLine.command, command);
     assert.equal(JSON.parse(readFileSync(join(plugins, 'claude-hud/config.json'))).display.spendLimitUsd, 120);
   }
 });
@@ -95,4 +96,27 @@ fi
   const calls = readFileSync(join(home, 'calls'), 'utf8');
   assert.equal(calls.match(/plugin uninstall .*--keep-data/g)?.length, 1);
   assert.equal(calls.match(/plugin install /g)?.length, 1);
+});
+
+test('respeta una actualización activa y recupera un bloqueo abandonado', context => {
+  const { run, write, plugins } = fixture(context);
+  const lock = join(plugins, '.hud-update.lock');
+  write(lock, String(process.pid));
+  assert.match(run().stderr, /otra actualización en curso/);
+  assert.equal(readFileSync(lock, 'utf8'), String(process.pid));
+  const finished = spawnSync(process.execPath, ['-e', '']);
+  write(lock, String(finished.pid));
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(existsSync(lock), false);
+});
+
+test('una instalación sin ajustes activa el diseño y conserva el presupuesto', context => {
+  const { run, write, plugins, home } = fixture(context);
+  const path = join(plugins, 'claude-hud/config.json');
+  write(path, { display: { spendLimitUsd: 180 } });
+  write(join(home, 'settings.json'), '');
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(path)).display, { iconLayout: true, spendLimitUsd: 180 });
 });

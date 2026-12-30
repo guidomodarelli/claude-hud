@@ -16,7 +16,7 @@ folder, the network, a key, posting, merging. Everything else is logic.
            │ act.mjs: reply | label | close | propose,   │    │   but Node (git, jj, gh, vm_stat, extra)   │
            │   and the `gate` check                      │    │ fence.mjs + node --permission: the cage    │
            │                                             │    │ install.mjs: writes the statusLine setting │
-           │                                             │    │ launcher + stubs: run the newest install   │
+           │                                             │    │ launcher + stubs: run the active install   │
            │                                             │    │ skills/hud: Claude runs 4 read-only verbs  │
            │                                             │    │   without asking; the rest prompt          │
            └─ ruleset: one required check, `gate` ───────┘    └────────────────────────────────────────────┘
