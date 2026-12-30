@@ -37,7 +37,7 @@ export function modelBadge(f: Frame): string {
     const shown = display.providerName?.trim() || provider;
     text = shown ? `${shown} | ${core}` : core;
   }
-  return modelColor(`[${text}]`, f.config?.colors);
+  return modelColor(`[${display?.iconLayout ? '🤖 ' : ''}${text}]`, f.config?.colors);
 }
 
 const pathSegments = (path: string): string[] => path.split(/[/\\]/).filter(Boolean);
@@ -102,7 +102,7 @@ function projectSegment(f: Frame, layout: Layout): string | null {
     const pathLevels = f.config?.pathLevels ?? 1;
     const path = formatProjectPath(f.stdin.cwd, pathLevels);
     const launch = display?.showLaunchDir ? launchDirName(f.stdin.cwd, f.stdin.workspace?.project_dir, pathLevels) : null;
-    const text = projectColor(launch ? `${launch} › ${path}` : path, colors);
+    const text = projectColor((display?.iconLayout ? '📁 ' : '') + (launch ? `${launch} › ${path}` : path), colors);
     project = layout === 'expanded' ? safeHyperlink(getFileHref(f.stdin.cwd), text) : text;
   }
   if (layout === 'expanded' && display?.showAddedDirs !== false && (display?.addedDirsLayout ?? 'inline') === 'inline') {
@@ -174,7 +174,7 @@ export const durationOnEnvironmentLine = (f: Frame): boolean => (f.config?.displ
 
 export function durationPart(f: Frame): string | null {
   const duration = f.config?.display?.showDuration === true ? sessionDuration(f) : '';
-  return labeled(f, duration && `⏱️  ${duration}`);
+  return labeled(f, duration && `⏱️  ${f.config.display.iconLayout ? duration.replace(/(\d+h) (\d+m)/, '$1$2') : duration}`);
 }
 
 export function extraPart(f: Frame): string | null {
@@ -186,7 +186,7 @@ export function costPart(f: Frame): string | null {
   const display = f.config?.display;
   const costUsd = display?.showCost === true ? sessionCostUsd(f) : null;
   const parts = [
-    costUsd !== null ? `${t('label.cost')} ${formatUsd(costUsd)}` : null,
+    costUsd !== null ? `${display?.iconLayout ? '💵' : t('label.cost')} ${formatUsd(costUsd)}` : null,
     display?.showDailyCost === true && f.costTotals ? `${t('label.today')} ${formatUsd(f.costTotals.todayUsd)}` : null,
     display?.showWeeklyCost === true && f.costTotals?.weekUsd != null ? `${t('label.week')} ${formatUsd(f.costTotals.weekUsd)}` : null,
   ].filter(Boolean);
@@ -215,10 +215,10 @@ export function configCountParts(f: Frame, mcpSuffix = ''): string[] {
   if (display?.showConfigCounts !== true || total === 0 || total < (display?.environmentThreshold ?? 0)) return [];
   const colors = f.config?.colors;
   return [
-    f.claudeMdCount > 0 ? label(`${f.claudeMdCount} CLAUDE.md`, colors) : null,
+    f.claudeMdCount > 0 ? label(`${display.iconLayout ? '📄 ' : ''}${f.claudeMdCount} CLAUDE.md`, colors) : null,
     f.rulesCount > 0 ? label(`${f.rulesCount} ${t('label.rules')}`, colors) : null,
-    f.mcpCount > 0 ? `${label(`${f.mcpCount} MCPs`, colors)}${mcpSuffix}` : null,
-    f.hooksCount > 0 ? label(`${f.hooksCount} ${t('label.hooks')}`, colors) : null,
+    f.mcpCount > 0 ? `${label(`${display.iconLayout ? '🔌 ' : ''}${f.mcpCount} ${display.iconLayout ? "MCP" : "MCPs"}`, colors)}${mcpSuffix}` : null,
+    f.hooksCount > 0 ? label(`${display.iconLayout ? '🪝 ' : ''}${f.hooksCount} ${display.iconLayout && f.hooksCount === 1 && t("label.hooks") === "hooks" ? "hook" : t("label.hooks")}`, colors) : null,
   ].filter((part): part is string => part !== null);
 }
 

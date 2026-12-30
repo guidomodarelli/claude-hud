@@ -320,3 +320,16 @@ test('a lock left behind by a crashed process does not block updates', () => {
   assert.equal(readLedger().sessions.a.baseline, 1);
   assert.equal(fs.existsSync(lockPath), false);
 });
+
+test('el acumulado mensual suma incrementos entre sesiones y reinicia a medianoche local', () => {
+  const observe = (sessionId, amount, day) => getCostTotals(
+    { session_id: sessionId, cost: { total_cost_usd: amount } }, undefined,
+    deps(new Date(2026, 11, day, 12).getTime()),
+  ).monthUsd;
+  assert.equal(observe('first', 10, 1), 0);
+  assert.equal(observe('first', 15, 1), 5);
+  assert.equal(observe('first', 15, 1), 5);
+  assert.equal(observe('second', 2, 31), 5);
+  assert.equal(observe('second', 5, 31), 8);
+  assert.equal(observe('second', 6, 32), 1);
+});

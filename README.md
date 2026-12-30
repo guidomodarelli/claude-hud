@@ -96,3 +96,17 @@ MIT. See [LICENSE](LICENSE).
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=jarrodwatts/claude-hud&type=Date)](https://star-history.com/#jarrodwatts/claude-hud&Date)
+
+### HUD con emojis y presupuesto mensual
+
+En el archivo de configuración del HUD, activá `display.iconLayout` con el diseño expandido. Este ejemplo usa un presupuesto de USD 200.
+
+```json
+{ "display": { "iconLayout": true, "spendLimitUsd": 200 } }
+```
+
+Si llegan cuotas de suscripción, la primera línea muestra la semana y, cuando corresponde, las 5 horas. La segunda muestra el costo estimado del mes sin tope. Si solo llega la cuota de 5 horas, `7d —` indica que falta el dato semanal.
+
+Sin cuotas, el HUD usa el porcentaje mensual informado por Claude Code. Si falta, divide el gasto local por el tope que configuraste. Sin porcentaje ni tope no muestra una barra. El tope solo sirve de referencia visual.
+
+El contador local suma los aumentos de costo que Claude Code informa desde la primera observación de cada sesión. Se reinicia a medianoche local el primer día del mes. No reconstruye consumos anteriores ni indica cuánto te cobra la suscripción.

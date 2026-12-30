@@ -96,7 +96,7 @@ async function runCase(spec) {
       .replaceAll(' ', '<NBSP>')
       .trimEnd();
   } finally {
-    await rm(base, { recursive: true, force: true });
+    await rm(base, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 

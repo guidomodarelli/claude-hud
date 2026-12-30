@@ -263,4 +263,9 @@ add('compact/timeFormat=elapsed+text', {
   config: { lineLayout: 'compact', display: { timeFormat: 'elapsed', usageBarEnabled: false } },
 });
 
+add('iconLayout/subscription+worktree', {
+  stdin: { ...typical, worktree: { name: 'hud-demo' } },
+  config: { display: { iconLayout: true } }, git: 'dirty', columns: 130,
+});
+
 export default cases;

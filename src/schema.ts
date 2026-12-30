@@ -59,6 +59,7 @@ export const DESCRIPTIONS: Record<string, string> = {
   "display.usageValue": "Usage display format (`25%` used, or `75%` remaining)",
   "display.usageBarEnabled": "Display usage as visual bar instead of text",
   "display.usageCompactBar": "With `display.usageCompact`, draw a progress bar before each window's percent, e.g. `7d: ███░░░░░░░ 29% (2d 6h)`. Off keeps the plain `7d: 29% (2d 6h)`",
+  "display.iconLayout": "Usa emojis, muestra las cuotas de suscripción o el presupuesto mensual y agrega líneas modificadas y worktree a Git.",
   "display.showSpendLimit": "Show the organization's spend cap when Claude Code reports one (`rate_limits.spend_limit`), beside the usage windows: `spend: ██████░░░░ 63% (20d)`, colored like them, with the time until it resets",
   "display.spendLimitUsd": "The spend cap in US dollars, e.g. `500`. Claude Code reports only the share used, so with this set the HUD also shows the amounts: `spend: ██████░░░░ 63% $314/$500 (20d)`. `null` shows the percent alone",
   "display.usageCompact": "Display usage in a shorter text form such as `5h: 25% (1h 30m)`; takes precedence over `display.usageBarEnabled`",

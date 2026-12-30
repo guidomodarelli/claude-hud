@@ -172,6 +172,7 @@ export interface HudConfig {
     usageCompact: boolean;
     // With usageCompact: a progress bar before each window's percent.
     usageCompactBar: boolean;
+    iconLayout: boolean;
     // The organization's spend cap from stdin (rate_limits.spend_limit), as a bar.
     showSpendLimit: boolean;
     // The cap in US dollars, to show the amounts; Claude Code reports only the share used.
@@ -287,6 +288,7 @@ export const DEFAULT_CONFIG: HudConfig = {
     showResetLabel: true,
     usageCompact: true,
     usageCompactBar: true,
+    iconLayout: false,
     showSpendLimit: true,
     spendLimitUsd: null,
     showModelScopedUsage: true,
