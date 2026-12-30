@@ -1,6 +1,6 @@
 {
   "name": "claude-hud",
-  "version": "0.15.3",
+  "version": "0.15.4",
   "description": "Real-time statusline HUD for Claude Code",
   "type": "module",
   "main": "hud.mjs",
@@ -13,6 +13,8 @@
     "src/",
     "skills/",
     "scripts/statusline.mjs",
+    "scripts/update-hud.mjs",
+    "commands/",
     ".claude-plugin/"
   ],
   "scripts": {

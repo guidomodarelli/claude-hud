@@ -9,6 +9,21 @@ A Claude Code plugin that shows what's happening: context usage, rate limits, ac
 
 > 🌐 English | [中文文档](README.zh.md)
 
+## Actualizar el fork de guidomodarelli
+
+Desde la versión 0.15.4, ejecutá **`/hud-update`** en Claude Code. Si hay otro comando con ese nombre, usá **`/claude-hud:hud-update`**. El script viene con el plugin. También podés correr `node scripts/update-hud.mjs` desde el repositorio.
+
+Si venís de una versión anterior de este fork, actualizá una vez desde la terminal y ejecutá `/reload-plugins` en Claude Code.
+
+```sh
+claude plugin marketplace update claude-hud
+claude plugin update claude-hud@claude-hud --scope user
+```
+
+El comando verifica la instalación de usuario, activa `display.iconLayout`, actualiza el lanzador y prueba la salida. Si el marketplace de GitHub mantiene la versión pero cambia el código, compara el commit y los archivos. Si hace falta reinstalar, conserva los datos con `--keep-data`. El presupuesto configurado se mantiene.
+
+Con un marketplace local de tipo `directory`, el lanzador prioriza ese checkout aunque haya una versión vieja en caché. El comando respeta tus cambios locales y no hace `git pull`. Si falta `dist/index.js`, revisá el checkout. El lanzador avisa antes de usar la caché como respaldo.
+
 ## Install
 
 Inside Claude Code, run:
